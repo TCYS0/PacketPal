@@ -8,6 +8,19 @@
 
 > English: [README.md](./README.md)
 
+## 下载
+
+前往 [Releases 页面](https://github.com/TCYS0/PacketPal/releases/tag/v1.0.0) 下载 PacketPal 1.0.0：
+
+| 平台    | 安装包                                                                                                             | 系统要求                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| macOS   | [PacketPal-1.0.0-arm64.dmg](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/PacketPal-1.0.0-arm64.dmg) | Apple Silicon（M 系列芯片） |
+| Windows | [PacketPal-1.0.0-x64.exe](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/PacketPal-1.0.0-x64.exe)     | Windows 10/11 64 位         |
+
+下载后可使用 [SHA256SUMS.txt](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/SHA256SUMS.txt) 校验安装包完整性。
+
+> 当前安装包尚未进行正式代码签名和公证。macOS 首次打开如被 Gatekeeper 拦截，请在「系统设置 → 隐私与安全性」中允许运行；Windows 首次安装如出现 SmartScreen 提示，请确认文件来源后选择「仍要运行」。
+
 ## 界面预览
 
 <p align="center">
