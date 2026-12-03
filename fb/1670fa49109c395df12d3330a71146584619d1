@@ -1,0 +1,21 @@
+CONTRIBUTING.md
+  s_81950808c648ca::t_5654442af57fbf 1-88
+SECURITY.md
+  s_81950808c648ca::t_b4443af4cbb4fc 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fb1670fa49109c395df12d3330a71146584619d1",
+  "prompts": {},
+  "sessions": {
+    "s_81950808c648ca": {
+      "agent_id": {
+        "tool": "trae",
+        "id": "01a23980-0f45-7cf3-8b23-06e0a4ede67d",
+        "model": "11月AI/deepseek-v4.1-flash"
+      },
+      "human_author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
