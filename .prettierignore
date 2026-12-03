@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+build/icon.iconset/
+build/macOS_app_icon*.png
+package-lock.json
+*.dmg
+*.icns
+
+# 数据文件与本地草稿不进版本库
+.data/
+*.log

@@ -1,0 +1,28 @@
+# 依赖与构建产物
+node_modules/
+dist/
+release/
+out/
+coverage/
+*.tsbuildinfo
+*.dmg
+
+# 图标生成过程的中间文件（最终图标 build/icon.icns 保留）
+build/icon.iconset/
+build/macOS_app_icon*.png
+
+# 本地数据与密钥（data.json 永远不入库）
+.data/
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# 编辑器与工具
+.idea/
+.vscode/
+.workbuddy/

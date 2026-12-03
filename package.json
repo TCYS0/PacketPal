@@ -1,0 +1,83 @@
+{
+  "name": "packetpal",
+  "version": "1.0.0",
+  "description": "PacketPal - a local-first HTTP testing tool for macOS and Windows with a built-in MCP server",
+  "main": "src/main/index.cjs",
+  "type": "commonjs",
+  "license": "MIT",
+  "author": "PacketPal Contributors",
+  "keywords": [
+    "electron",
+    "http-client",
+    "api-testing",
+    "postman",
+    "mcp",
+    "model-context-protocol",
+    "macos",
+    "windows"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron -c cyan,magenta \"npm:dev:renderer\" \"npm:dev:electron\"",
+    "dev:renderer": "vite --host 127.0.0.1",
+    "dev:electron": "wait-on http://127.0.0.1:5173 && env -u ELECTRON_RUN_AS_NODE -u RUN_AS_NODE electron .",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check",
+    "start": "npm run build && env -u ELECTRON_RUN_AS_NODE -u RUN_AS_NODE electron .",
+    "dist": "npm run build && env -u ELECTRON_RUN_AS_NODE -u RUN_AS_NODE electron-builder --mac --win",
+    "dist:mac": "npm run build && env -u ELECTRON_RUN_AS_NODE -u RUN_AS_NODE electron-builder --mac",
+    "dist:win": "npm run build && env -u ELECTRON_RUN_AS_NODE -u RUN_AS_NODE electron-builder --win",
+    "mcp": "node src/main/mcp-stdio.cjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "concurrently": "^9.2.1",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.6.2",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "wait-on": "^9.0.3"
+  },
+  "build": {
+    "appId": "com.crewvela.packetpal",
+    "productName": "PacketPal",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "src/main/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": "dmg",
+      "icon": "build/icon.icns"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    }
+  }
+}

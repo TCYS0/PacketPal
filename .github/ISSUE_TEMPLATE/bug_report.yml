@@ -1,0 +1,57 @@
+name: 问题反馈
+description: 报告一个可复现的缺陷
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的信息。提交前请先确认不是 [SECURITY.md](../../SECURITY.md) 里描述的安全问题——安全问题请私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: PacketPal 版本
+      description: 设置 → 关于，或状态栏显示的版本号
+      placeholder: 0.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: macOS 版本
+      options:
+        - macOS 15 (Sequoia)
+        - macOS 14 (Sonoma)
+        - macOS 13 (Ventura)
+        - 其他 / 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 一步一步写清楚，最好能给出最小请求（可脱敏）
+      placeholder: |
+        1. 打开…
+        2. 点击…
+        3. 看到…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 如有报错，请贴出完整错误信息
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图 / 其他信息
+      description: 界面问题请附截图；如使用 MCP，说明是 HTTP 还是 stdio
