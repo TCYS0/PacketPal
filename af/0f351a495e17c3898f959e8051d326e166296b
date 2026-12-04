@@ -1,0 +1,38 @@
+src/renderer/SettingsWindow.tsx
+  h_1e1b3ddaefbe71 1,28,31-32,34
+src/renderer/collectionTree.ts
+  h_1e1b3ddaefbe71 36-46,49-50
+src/renderer/components/DirPicker.tsx
+  h_1e1b3ddaefbe71 1,25,28,32-33,37,40
+src/renderer/components/McpPanel.tsx
+  h_1e1b3ddaefbe71 53-58,68-72,75
+src/renderer/components/Modal.tsx
+  h_1e1b3ddaefbe71 1,11-12,15-32,34,41-45,59-62,73-74,84,91-93
+src/renderer/components/RequestBar.tsx
+  h_1e1b3ddaefbe71 1,18,26,43-53,57-61,169-189,214,220,267-287,303,315,373,398-399
+src/renderer/components/RequestEditor.tsx
+  h_1e1b3ddaefbe71 1,99,175,179-197,208-216,219,230
+src/renderer/components/ResponseViewer.tsx
+  h_1e1b3ddaefbe71 104-105,145-146,149,151,153,155-156,158-162,164-165,173-177
+src/renderer/components/Select.tsx
+  h_1e1b3ddaefbe71 44,82-105,123,137-145,158,162
+src/renderer/components/SettingsPage.tsx
+  h_1e1b3ddaefbe71 1,127-129,143-148
+src/renderer/components/Tooltip.tsx
+  h_1e1b3ddaefbe71 3-6,41
+src/renderer/components/VarSuggest.tsx
+  h_1e1b3ddaefbe71 140-141,144,149,154
+src/renderer/hooks/useTabs.ts
+  h_1e1b3ddaefbe71 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af0f351a495e17c3898f959e8051d326e166296b",
+  "prompts": {},
+  "humans": {
+    "h_1e1b3ddaefbe71": {
+      "author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
