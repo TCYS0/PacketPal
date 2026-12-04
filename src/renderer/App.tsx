@@ -317,6 +317,11 @@ export default function App() {
   };
 
   useEffect(() => {
+    // 版本号单独取：它跟数据加载互不依赖，任何一个 IPC 失败都不该让状态栏显示错误版本
+    window.api
+      .getAppInfo()
+      .then(setAppInfo)
+      .catch(() => undefined);
     Promise.all([reload(), window.api.getAppInfo(), window.api.mcpStatus()])
       .then(([store, info, status]) => {
         setAppInfo(info);
@@ -1005,7 +1010,7 @@ export default function App() {
                     : t`全局：${Object.keys(variables).length} 个变量`}
                 </span>
                 <span className="spacer" />
-                <span>PacketPal v{appInfo?.version || '1.0.0'}</span>
+                <span>PacketPal{appInfo?.version ? ` v${appInfo.version}` : ''}</span>
               </div>
             </div>
           )}
