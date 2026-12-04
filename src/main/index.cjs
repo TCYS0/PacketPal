@@ -299,6 +299,18 @@ function registerIpc() {
       collection.name = name;
     });
   });
+  // 设置集合标记色；传 null 表示清除
+  ipcMain.handle('collection:color', (_event, id, color) => {
+    if (color !== null && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) {
+      throw new Error('颜色格式无效');
+    }
+    store.mutate((d) => {
+      const collection = d.collections.find((c) => c.id === id);
+      if (!collection) throw new Error('集合不存在');
+      if (color === null) delete collection.color;
+      else collection.color = color.toLowerCase();
+    });
+  });
   ipcMain.handle('collection:delete', (_event, id) => {
     store.mutate((d) => {
       const ids = collectionAndDescendants(d.collections, id);
@@ -458,6 +470,15 @@ function registerIpc() {
     const current = mcpHttp.status();
     if (next.mcpHttpEnabled && (!current.running || current.port !== next.mcpPort)) {
       await startMcp(next.mcpPort);
+      // 端口被占用时会向后顺延，把实际端口回写设置，避免界面显示与实际不符、反复触发重启
+      const started = mcpHttp.status();
+      if (started.running && started.port !== next.mcpPort) {
+        store.mutate((d) => {
+          d.settings.mcpPort = started.port;
+        });
+        next.mcpPort = started.port;
+        broadcastStoreChange();
+      }
     } else if (!next.mcpHttpEnabled && current.running) {
       await stopMcp();
     }
@@ -546,13 +567,24 @@ function registerIpc() {
   });
   ipcMain.handle('app:open-path', async (_event, target) => {
     if (!target) return '路径为空';
+    // 该通道只用于打开截图目录。限制为绝对路径并拒绝系统敏感目录，
+    // 避免渲染层被污染时借主进程能力在任意位置创建目录/启动系统程序。
+    let resolved;
+    try {
+      resolved = path.resolve(target);
+    } catch {
+      return '无效路径';
+    }
+    const lower = resolved.toLowerCase();
+    const blocked = ['/etc', '/usr', '/bin', '/sbin', '/var', '/system', '/windows', '/proc', '/sys', '/dev'];
+    if (blocked.some((dir) => lower === dir || lower.startsWith(`${dir}/`))) return '不允许打开该路径';
     // 若目录不存在则先创建，方便直接打开尚未生成的截图目录
     try {
-      fs.mkdirSync(target, { recursive: true });
+      fs.mkdirSync(resolved, { recursive: true });
     } catch {
       /* 交给系统打开 */
     }
-    return shell.openPath(target);
+    return shell.openPath(resolved);
   });
   ipcMain.handle('mcp:status', () => mcpHttp.status());
   ipcMain.handle('mcp:start', (_event, port) => startMcp(port));

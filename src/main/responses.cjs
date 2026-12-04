@@ -48,11 +48,18 @@ function sortDesc(records) {
 }
 
 function dropOldestToFit(records) {
-  let list = sortDesc(records);
-  while (list.length > 1 && Buffer.byteLength(JSON.stringify(list), 'utf8') > MAX_TOTAL_BYTES) {
-    list = list.slice(0, list.length - 1);
+  const list = sortDesc(records);
+  if (list.length < 2) return list;
+  // 增量计算总字节数：此前每丢一条都对整个数组重新 stringify（O(n²)），
+  // 接近 40MB 上限时会明显卡顿。改为从最旧的一条开始逐条减去其序列化开销。
+  const sizeOf = (item) => Buffer.byteLength(JSON.stringify(item), 'utf8') + 1; // +1 为数组分隔符
+  let total = 2 + list.reduce((sum, item) => sum + sizeOf(item), 0); // [] 括号
+  let keep = list.length;
+  for (let i = list.length - 1; i > 0 && total > MAX_TOTAL_BYTES; i--) {
+    total -= sizeOf(list[i]);
+    keep--;
   }
-  return list;
+  return keep === list.length ? list : list.slice(0, keep);
 }
 
 function writeFile(records) {

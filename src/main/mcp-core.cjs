@@ -294,7 +294,22 @@ function resolveScreenshotPath(input) {
     /[\\/]$/.test(raw) ||
     !nodePath.extname(resolved);
   if (isDir) resolved = nodePath.join(resolved, filename);
-  return resolved;
+
+  // 安全边界：截图路径由 MCP 工具参数提供（HTTP 场景可被网页间接触发），
+  // 拒绝写入系统敏感目录，且绝不覆盖已有文件，避免成为任意文件写入原语。
+  const normalized = nodePath.resolve(resolved);
+  const lower = normalized.toLowerCase();
+  const blockedRoots = ['/etc', '/usr', '/bin', '/sbin', '/var', '/system', '/windows', '/proc', '/sys', '/dev'];
+  const home = os.homedir().toLowerCase();
+  const blockedHidden = ['.ssh', '.aws', '.gnupg', '.config'];
+  if (
+    blockedRoots.some((dir) => lower === dir || lower.startsWith(`${dir}/`)) ||
+    blockedHidden.some((name) => lower.startsWith(`${home}/${name}/`) || lower.includes(`/${name}/`)) ||
+    fs.existsSync(normalized)
+  ) {
+    throw new Error('截图路径不安全或目标文件已存在，请换一个路径');
+  }
+  return normalized;
 }
 
 function expandHome(value) {
@@ -381,33 +396,29 @@ async function handleTool(name, args) {
     case 'http_request': {
       if (!args.url) throw new Error('url 不能为空');
       const variables = variablesFor(args.environment);
-      const result = await sendRequest(
-        {
-          method: args.method || 'GET',
-          url: args.url,
-          headers: toEntries(args.headers),
-          query: toEntries(args.query),
-          body: args.body
-            ? {
-                mode: args.bodyType || 'json',
-                content: args.body,
-                form: (args.bodyType || '') === 'form' ? toFormEntries(args.body) : [],
-              }
-            : { mode: 'none', content: '', form: [] },
-        },
-        { variables, timeoutMs: args.timeoutMs || data.settings.timeoutMs },
-      );
+      // 构造一次请求对象，发送与写入历史复用同一份，避免历史里丢失 headers/query/body
+      const request = {
+        method: args.method || 'GET',
+        url: args.url,
+        headers: toEntries(args.headers),
+        query: toEntries(args.query),
+        body: args.body
+          ? {
+              mode: args.bodyType || 'json',
+              content: args.body,
+              form: (args.bodyType || '') === 'form' ? toFormEntries(args.body) : [],
+            }
+          : { mode: 'none', content: '', form: [] },
+      };
+      const result = await sendRequest(request, {
+        variables,
+        timeoutMs: args.timeoutMs || data.settings.timeoutMs,
+      });
       store.mutate((d) => {
         d.history.unshift({
           id: crypto.randomUUID(),
-          name: `${args.method || 'GET'} ${args.url}`,
-          request: {
-            method: args.method || 'GET',
-            url: args.url,
-            headers: [],
-            query: [],
-            body: { mode: 'none', content: '', form: [] },
-          },
+          name: `${request.method} ${request.url}`,
+          request,
           response: { status: result.status, timeMs: result.timeMs, ok: result.ok, error: result.error },
           createdAt: new Date().toISOString(),
         });

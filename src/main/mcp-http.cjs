@@ -8,6 +8,35 @@ let server = null;
 let currentPort = 0;
 let lastError = '';
 
+// 请求体上限：防止恶意/异常客户端用超大 body 耗尽内存
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+function isLocalHostname(hostname) {
+  return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1' || hostname === '[::1]';
+}
+
+// 校验 Host：防御 DNS rebinding（恶意网页把域名解析到 127.0.0.1 后，浏览器发出的 Host 是该域名）
+function isAllowedHost(host) {
+  if (!host) return false;
+  try {
+    return isLocalHostname(new URL(`http://${host}`).hostname);
+  } catch {
+    return false;
+  }
+}
+
+// 校验 Origin：无 Origin 的原生 MCP 客户端/curl 放行；浏览器来源只允许本机。
+// 'null'（沙箱 iframe / file://）拒绝。
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (origin === 'null') return false;
+  try {
+    return isLocalHostname(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
 function status() {
   const running = Boolean(server && server.listening);
   return {
@@ -20,11 +49,30 @@ function status() {
 }
 
 async function handleMcpRequest(req, res) {
-  const origin = req.headers.origin || '*';
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  // 只回显本机来源，杜绝任意 Origin 反射；非浏览器客户端通常不带 Origin，不受影响
+  const origin = req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version');
   res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, MCP-Protocol-Version');
+
+  // Host 必须是本机地址，否则拒绝（DNS rebinding 防护）
+  if (!isAllowedHost(req.headers.host)) {
+    res
+      .writeHead(403, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Forbidden host' }, id: null }));
+    return;
+  }
+  // 带浏览器来源但不在白名单：直接拒绝，避免恶意网页调用本地工具
+  if (origin && !isAllowedOrigin(origin)) {
+    res
+      .writeHead(403, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Forbidden origin' }, id: null }));
+    return;
+  }
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204).end();
@@ -42,8 +90,26 @@ async function handleMcpRequest(req, res) {
     return;
   }
 
-  let body = '';
-  for await (const chunk of req) body += chunk;
+  // 攒 Buffer 后一次性解码：逐 chunk 用 `body += chunk` 会在多字节 UTF-8 字符
+  // 被 TCP 分包截断时产生 U+FFFD 替换字符，导致含中文的请求随机 JSON 解析失败。
+  const chunks = [];
+  let totalBytes = 0;
+  let tooLarge = false;
+  for await (const chunk of req) {
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_BODY_BYTES) {
+      tooLarge = true;
+      break;
+    }
+    chunks.push(chunk);
+  }
+  if (tooLarge) {
+    res
+      .writeHead(413, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Payload too large' }, id: null }));
+    return;
+  }
+  const body = Buffer.concat(chunks).toString('utf8');
   let parsed;
   try {
     parsed = body ? JSON.parse(body) : {};

@@ -2,6 +2,37 @@
 
 const { resolveBuiltin } = require('./builtins.cjs');
 
+// 响应体上限：防止服务器在超时前持续高速返回数据耗尽主进程内存。
+// 历史保存的 MAX_BODY_CHARS 截断只作用于写盘，保护不了这里的内存峰值。
+const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
+
+async function readBodyLimited(response, maxBytes) {
+  const parts = [];
+  let total = 0;
+  if (!response.body) return { buffer: Buffer.alloc(0), text: '' };
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`响应体超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已中止读取`);
+      }
+      parts.push(Buffer.from(value));
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      /* 已取消时可能已释放 */
+    }
+  }
+  const buffer = Buffer.concat(parts, total);
+  return { buffer, text: buffer.toString('utf8') };
+}
+
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -51,6 +82,19 @@ function buildBody(body, variables, ctx) {
 
 async function sendRequest(request, options = {}) {
   const started = Date.now();
+  // 入口校验：request 为空时直接返回结构化错误，避免异常逃逸出 try 造成 unhandled rejection
+  if (!request || typeof request !== 'object') {
+    return {
+      ok: false,
+      error: '请求参数无效',
+      url: '',
+      timeMs: 0,
+      size: 0,
+      headers: {},
+      contentType: '',
+      body: '',
+    };
+  }
   const variables = options.variables || {};
   // 同一次请求内共享缓存：同一个内置变量（如 ${$uuid}）多处引用取值一致
   const ctx = { cache: new Map() };
@@ -93,9 +137,7 @@ async function sendRequest(request, options = {}) {
       signal: AbortSignal.timeout(timeout),
       redirect: 'follow',
     });
-    const raw = await response.arrayBuffer();
-    const buffer = Buffer.from(raw);
-    const text = buffer.toString('utf8');
+    const { buffer, text } = await readBodyLimited(response, MAX_RESPONSE_BYTES);
     const responseHeaders = {};
     response.headers.forEach((value, key) => {
       responseHeaders[key] = value;
