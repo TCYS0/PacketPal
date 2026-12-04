@@ -1,0 +1,61 @@
+src/renderer/components/CodeMirrorView.tsx
+  s_aa4ce35cc2b0e9::t_6c4aee7466c377 349-354
+  s_aa4ce35cc2b0e9::t_35387babcbff43 366-373
+  s_aa4ce35cc2b0e9::t_4936a03461f8c2 202-204,207,210
+  s_aa4ce35cc2b0e9::t_c7167e0c92c1d0 281
+  s_aa4ce35cc2b0e9::t_8c5bf54ee1e9f6 303
+  s_aa4ce35cc2b0e9::t_b43a56fd135031 51-81
+  s_aa4ce35cc2b0e9::t_7e337aa861a315 144
+  s_aa4ce35cc2b0e9::t_0ddf5ee792be30 280
+  s_aa4ce35cc2b0e9::t_5a40a6d8413f1a 1-50,82-143,145-201,205-206,211-243,253-279,282-302,304-315,317-348,355-365,374-390
+  s_aa4ce35cc2b0e9::t_422e4be36234bb 208-209
+  s_aa4ce35cc2b0e9::t_4e85fb9f1172db 244-252
+  s_aa4ce35cc2b0e9::t_d57fa7b38c5c94 316
+package.json
+  s_aa4ce35cc2b0e9::t_7db68db0a36baa 40-41,43-47
+  s_aa4ce35cc2b0e9::t_c632dee0ad635d 42
+src/renderer/components/ResponseViewer.tsx
+  s_aa4ce35cc2b0e9::t_bdc3b9b0fa5560 6
+  s_aa4ce35cc2b0e9::t_b856c11eab450e 389
+  s_aa4ce35cc2b0e9::t_0db341e96060f1 166-167
+  s_aa4ce35cc2b0e9::t_9197b99474aab5 305
+  s_aa4ce35cc2b0e9::t_7e337aa861a315 393
+  s_aa4ce35cc2b0e9::t_eec0c2aa1e6733 88
+  s_aa4ce35cc2b0e9::t_d07d1af02a133b 165,168-169
+  s_aa4ce35cc2b0e9::t_e24f97f19f058a 264-274
+src/renderer/components/RequestEditor.tsx
+  s_aa4ce35cc2b0e9::t_9b455f0753741a 5
+  s_aa4ce35cc2b0e9::t_10df447bf1049c 38,181,235,333-348,366-376
+  s_aa4ce35cc2b0e9::t_deb79adf342b12 1,3
+src/renderer/styles.css
+  s_aa4ce35cc2b0e9::t_755a6573be9bcb 653
+  s_aa4ce35cc2b0e9::t_dc83b5ba2b120e 4126-4172
+  s_aa4ce35cc2b0e9::t_652b850fe2fe67 782
+src/renderer/hooks/useTabs.ts
+  s_aa4ce35cc2b0e9::t_4210041035b613 64-69
+  s_aa4ce35cc2b0e9::t_d38272221b4e43 23-25
+src/renderer/i18n.ts
+  s_aa4ce35cc2b0e9::t_079813715a984a 566-569
+CHANGELOG.md
+  s_aa4ce35cc2b0e9::t_a82b3a63257764 5-13,15-20,22
+  s_aa4ce35cc2b0e9::t_dc0d6fad70ec53 14
+  s_aa4ce35cc2b0e9::t_c4973615495732 21
+package-lock.json
+  s_aa4ce35cc2b0e9::t_3def071348a4df 10,12-19,40-42,327-413,1176-1210,1266-1271,3121-3126,6971-6976,7470-7475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7e9bf927773ad6fa6022450512f9562220635d79",
+  "prompts": {},
+  "sessions": {
+    "s_aa4ce35cc2b0e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8056fbca-45ff-4874-be00-7c27c5153ad5",
+        "model": "deepseek-v4-1-flash-261017"
+      },
+      "human_author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
