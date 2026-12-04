@@ -1,0 +1,30 @@
+src/main/preload.cjs
+  h_1e1b3ddaefbe71 17
+src/renderer/App.tsx
+  h_1e1b3ddaefbe71 91-92,100-101,121,124-126,128,174-187,407-422,518-519,553-560,632-653,677-686,691-696,878,881-882,884,896-898,953
+src/renderer/components/CollectionTree.tsx
+  h_1e1b3ddaefbe71 1-10,40-43,46-99,126-128,135-137,140,142-143,210,219,245,247-265
+src/renderer/components/Sidebar.tsx
+  h_1e1b3ddaefbe71 9-10,14-22,39-41,45,66,68,90-91,95,144-145,165-175,220-236,271,446-447,488-490,492,565-567,574-584,632,654,656
+src/renderer/components/SidebarContextMenu.tsx
+  h_1e1b3ddaefbe71 4-15,22-23,35-36,68-69,110-140
+src/renderer/components/glyphs.tsx
+  h_1e1b3ddaefbe71 68-109,122-123
+src/renderer/i18n.ts
+  h_1e1b3ddaefbe71 96,134,137,165-168,185-199,298,514,550
+src/renderer/styles.css
+  h_1e1b3ddaefbe71 611-648,689-694,714,716,793-806,838-847,849-886,1160-1234,1352,1360,1792-1793,1998-1999,2306-2312,3931-3965
+src/renderer/types.ts
+  h_1e1b3ddaefbe71 40-41,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c9d9b68454ef79f0a20b51db0d377742a6ec8fe1",
+  "prompts": {},
+  "humans": {
+    "h_1e1b3ddaefbe71": {
+      "author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
