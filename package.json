@@ -1,6 +1,6 @@
 {
   "name": "packetpal",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "PacketPal - a local-first HTTP testing tool for macOS and Windows with a built-in MCP server",
   "main": "src/main/index.cjs",
   "type": "commonjs",
