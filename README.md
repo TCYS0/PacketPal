@@ -10,14 +10,14 @@ An HTTP testing tool for macOS and Windows with a built-in MCP server — send r
 
 ## Download
 
-Get PacketPal 1.0.0 from the [Releases page](https://github.com/TCYS0/PacketPal/releases/tag/v1.0.0):
+Get PacketPal 1.1.0 from the [Releases page](https://github.com/TCYS0/PacketPal/releases/tag/v1.1.0):
 
 | Platform | Installer                                                                                                          | Requirements              |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| macOS    | [PacketPal-1.0.0-arm64.dmg](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/PacketPal-1.0.0-arm64.dmg) | Apple Silicon（M-series） |
-| Windows  | [PacketPal-1.0.0-x64.exe](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/PacketPal-1.0.0-x64.exe)     | Windows 10/11 64-bit      |
+| macOS    | [PacketPal-1.1.0-arm64.dmg](https://github.com/TCYS0/PacketPal/releases/download/v1.1.0/PacketPal-1.1.0-arm64.dmg) | Apple Silicon（M-series） |
+| Windows  | [PacketPal-1.1.0-x64.exe](https://github.com/TCYS0/PacketPal/releases/download/v1.1.0/PacketPal-1.1.0-x64.exe)     | Windows 10/11 64-bit      |
 
-Use [SHA256SUMS.txt](https://github.com/TCYS0/PacketPal/releases/download/v1.0.0/SHA256SUMS.txt) to verify the downloaded installers.
+Use [SHA256SUMS.txt](https://github.com/TCYS0/PacketPal/releases/download/v1.1.0/SHA256SUMS.txt) to verify the downloaded installers.
 
 > The current installers are not officially code-signed or notarized. If Gatekeeper blocks the macOS app, allow it in System Settings → Privacy & Security. If Windows SmartScreen warns about the installer, verify the file source and choose Run anyway.
 
