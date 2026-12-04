@@ -137,19 +137,21 @@ export function useVarSuggest(variables: Record<string, string>) {
     (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>): boolean => {
       const current = stateRef.current;
       if (!current || !matches.length) return false;
+      // 菜单只渲染前 50 条，导航范围必须一致，否则键盘会选中看不见的选项
+      const visible = Math.min(matches.length, 50);
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        setState({ ...current, index: (current.index + 1) % matches.length });
+        setState({ ...current, index: (current.index + 1) % visible });
         return true;
       }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        setState({ ...current, index: (current.index - 1 + matches.length) % matches.length });
+        setState({ ...current, index: (current.index - 1 + visible) % visible });
         return true;
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
         event.preventDefault();
-        accept(matches[Math.min(current.index, matches.length - 1)].name);
+        accept(matches[Math.min(current.index, visible - 1)].name);
         return true;
       }
       if (event.key === 'Escape') {

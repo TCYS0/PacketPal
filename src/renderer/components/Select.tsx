@@ -41,6 +41,7 @@ export function Select({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<MenuPos | null>(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const idRef = useRef(`sel-${Math.random().toString(36).slice(2)}`);
   const current = options.find((option) => option.value === value);
@@ -78,7 +79,30 @@ export function Select({
       if (!(event.target as HTMLElement)?.closest?.('.ui-select, .ui-select-menu')) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        return;
+      }
+      // 键盘导航：↑↓ 移动高亮，Enter 采纳；高亮项与当前值保持同步
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!options.length) return;
+        setActiveIndex((index) => {
+          const base =
+            index < 0
+              ? Math.max(
+                  0,
+                  options.findIndex((o) => o.value === value),
+                )
+              : index;
+          const step = event.key === 'ArrowDown' ? 1 : -1;
+          return (base + step + options.length) % options.length;
+        });
+      } else if (event.key === 'Enter' && activeIndex >= 0 && options[activeIndex]) {
+        event.preventDefault();
+        onChange(options[activeIndex].value);
+        setOpen(false);
+      }
     };
     const onReflow = (event: Event) => {
       // 菜单自身滚动时不要关闭
@@ -96,7 +120,7 @@ export function Select({
       window.removeEventListener('resize', onReflow);
       window.removeEventListener('scroll', onReflow, true);
     };
-  }, [open]);
+  }, [open, options, value, activeIndex, onChange]);
 
   const classes = ['ui-select', size === 'small' ? 'small' : '', block ? 'block' : '', open ? 'open' : '', className]
     .filter(Boolean)
@@ -110,7 +134,15 @@ export function Select({
         className="ui-select-trigger"
         data-tip={tip}
         disabled={disabled}
-        onClick={() => setOpen((state) => !state)}
+        onClick={() => {
+          setActiveIndex(
+            Math.max(
+              0,
+              options.findIndex((option) => option.value === value),
+            ),
+          );
+          setOpen((state) => !state);
+        }}
       >
         <span className="ui-select-value">{current ? current.label : placeholder}</span>
         <span className="ui-select-caret">⌄</span>
@@ -123,11 +155,11 @@ export function Select({
             style={{ left: pos.left, top: pos.top, minWidth: pos.minWidth, maxHeight: pos.maxHeight }}
           >
             {options.length === 0 && <div className="ui-select-empty">{t('暂无可选项')}</div>}
-            {options.map((option) => (
+            {options.map((option, index) => (
               <button
                 type="button"
                 key={option.value}
-                className={`ui-select-option${option.value === value ? ' active' : ''}`}
+                className={`ui-select-option${option.value === value ? ' active' : ''}${index === activeIndex ? ' keyboard-active' : ''}`}
                 onClick={() => {
                   onChange(option.value);
                   setOpen(false);

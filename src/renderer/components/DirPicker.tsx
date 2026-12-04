@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DirListing } from '../types';
 import { Modal } from './Modal';
 import { t } from '../i18n';
@@ -22,17 +22,22 @@ export function DirPicker({
   const [listing, setListing] = useState<DirListing | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
 
   const load = useCallback(async (target?: string) => {
+    const id = ++requestId.current;
     setLoading(true);
     try {
       const result = await window.api.listDir(target);
+      // 快速连续切换目录时，只接受最后一次请求的结果，避免旧响应覆盖新目录
+      if (id !== requestId.current) return;
       setListing(result);
       setError(result.error ? t`无法读取该目录：${result.error}` : '');
     } catch (err) {
+      if (id !== requestId.current) return;
       setError(t`无法读取目录：${(err as Error).message}`);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
 

@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 
+// 复用一个 canvas 上下文量文本宽度，避免每次 hover 都分配/回收 canvas
+const measureContext = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+if (measureContext) measureContext.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+
 type Tip = {
   text: string;
   x: number;
@@ -34,9 +38,7 @@ export function TooltipLayer() {
       const side = active.getAttribute('data-tip-side');
       const above = rect.top > 52;
       // 按实际文本宽度计算边界，避免用 360px 上限估算导致提示偏离按钮中心
-      const context = document.createElement('canvas').getContext('2d');
-      if (context) context.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
-      const tipWidth = Math.min(360, (context?.measureText(text).width || text.length * 12) + 20);
+      const tipWidth = Math.min(360, (measureContext?.measureText(text).width || text.length * 12) + 20);
       // 靠左侧（侧栏内容）时左对齐展开，避免提示框盖住列表
       const alignLeft = rect.left < 300;
       const x = alignLeft

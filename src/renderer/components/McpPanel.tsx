@@ -50,7 +50,12 @@ export function McpSettings({ status, appInfo, tools, settings, onSettingsChange
   );
 
   const copy = async (text: string, label: string) => {
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      onToast(t('复制失败'));
+      return;
+    }
     onToast(t`${label}已复制`);
   };
 
@@ -60,9 +65,14 @@ export function McpSettings({ status, appInfo, tools, settings, onSettingsChange
     await onSettingsChange({ mcpAutoStart: next });
     onToast(next ? t('已开启：MCP 随软件自动启停') : t('已关闭：软件启动时不再自动开启 MCP'));
     if (!next || status.running) return;
+    const value = Number(port) || settings.mcpPort;
+    if (!value || value < 1 || value > 65535) {
+      onToast(t('端口必须是 1-65535 的数字'));
+      return;
+    }
     setBusy(true);
     try {
-      await onStart(Number(port) || settings.mcpPort);
+      await onStart(value);
       onSettingsChange({ mcpHttpEnabled: true });
     } catch (error) {
       onToast(t`启动失败：${(error as Error).message}`);

@@ -33,9 +33,21 @@ export function buildTree(collections: Collection[]): TreeNode[] {
   const nodes = new Map<string, TreeNode>();
   collections.forEach((collection) => nodes.set(collection.id, { ...collection, children: [] }));
   const roots: TreeNode[] = [];
+  // 沿 parentId 向上追溯，判断把 child 挂到 parent 下是否会形成环
+  const wouldCycle = (child: TreeNode, parent: TreeNode): boolean => {
+    let cursor: TreeNode | undefined = parent;
+    const seen = new Set<string>();
+    while (cursor && !seen.has(cursor.id)) {
+      if (cursor.id === child.id) return true;
+      seen.add(cursor.id);
+      cursor = cursor.parentId ? nodes.get(cursor.parentId) : undefined;
+    }
+    return false;
+  };
   nodes.forEach((node) => {
     const parent = node.parentId ? nodes.get(node.parentId) : null;
-    if (parent && parent !== node) parent.children.push(node);
+    // parentId 指向自身或构成环时，断开并提升为根，既避免节点丢失也避免循环引用导致递归栈溢出
+    if (parent && parent !== node && !wouldCycle(node, parent)) parent.children.push(node);
     else roots.push(node);
   });
   return roots;

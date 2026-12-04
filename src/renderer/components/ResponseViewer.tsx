@@ -101,6 +101,8 @@ export function ResponseViewer({
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const historyRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const copiedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
 
   const toggleHistory = () => {
     if (historyOpen) {
@@ -140,20 +142,27 @@ export function ResponseViewer({
   }, [historyOpen]);
 
   const copy = async () => {
+    // 未发送请求时 response 为 null；cookies 分支此前用非空断言会抛 TypeError
+    if (!response) return;
     const text =
       topTab === 'headers'
-        ? JSON.stringify(response?.headers || {}, null, 2)
+        ? JSON.stringify(response.headers || {}, null, 2)
         : topTab === 'cookies'
-          ? JSON.stringify(parseCookies(response!), null, 2)
+          ? JSON.stringify(parseCookies(response), null, 2)
           : topTab === 'request'
-            ? response?.url || ''
+            ? response.url || ''
             : viewMode === 'pretty'
-              ? prettyPrint(response?.body || '', response?.contentType || '')
-              : response?.body || '';
+              ? prettyBody
+              : response.body || '';
     if (!text) return;
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopied(false), 1500);
   };
 
   const statusClass = response?.status && response.status < 400 ? 'status-ok' : 'status-error';
@@ -161,7 +170,11 @@ export function ResponseViewer({
   const activeRecord = activeRecordId ? records.find((item) => item.id === activeRecordId) || null : null;
   const latestId = records[0]?.id;
   const highlightId = activeRecordId || latestId;
-  const prettyBody = prettyPrint(response?.body || '', response?.contentType || '');
+  // 大响应体的 JSON.parse + stringify 很重，缓存到内容变化时才重算
+  const prettyBody = useMemo(
+    () => prettyPrint(response?.body || '', response?.contentType || ''),
+    [response?.body, response?.contentType],
+  );
   const cookies = response ? parseCookies(response) : [];
 
   const topTabs: { key: TopTab; label: string }[] = [

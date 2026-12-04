@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { AppInfo, Locale, McpStatus, Settings, StoreData, ThemeMode } from '../types';
 import { BuiltinVarsTable } from './BuiltinVarsTable';
 import { Select } from './Select';
@@ -124,10 +124,9 @@ export function SettingsPage({
   const current = SECTIONS.find((item) => item.key === section) || SECTIONS[0];
   const historyCount = data.history.length;
 
-  const ttlLabel = useMemo(() => {
-    const hit = HISTORY_OPTIONS.find((option) => option.value === String(settings.historyTtlHours));
-    return hit ? t(hit.label) : t`${settings.historyTtlHours} 小时`;
-  }, [settings.historyTtlHours]);
+  // 不用 useMemo：t() 依赖模块级 locale，缓存会导致切换语言后文案不更新
+  const hit = HISTORY_OPTIONS.find((option) => option.value === String(settings.historyTtlHours));
+  const ttlLabel = hit ? t(hit.label) : t`${settings.historyTtlHours} 小时`;
 
   const commitTimeout = () => {
     const value = Number(timeoutText);
@@ -141,7 +140,12 @@ export function SettingsPage({
   };
 
   const copyBuiltin = async (token: string) => {
-    await navigator.clipboard.writeText(token);
+    try {
+      await navigator.clipboard.writeText(token);
+    } catch {
+      onToast(t('复制失败'));
+      return;
+    }
     onToast(t`已复制 ${token}`);
   };
 

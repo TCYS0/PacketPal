@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BodyKind, EditorTab, KeyValue } from '../types';
 import { highlightJson, highlightVariables, renderTokens } from '../highlight';
 import { Select } from './Select';
@@ -62,14 +62,12 @@ function ParamTable({
   entries,
   onChange,
   groupLabel,
-  showBulk = false,
   showDesc,
   suggest,
 }: {
   entries: KeyValue[];
   onChange: (entries: KeyValue[]) => void;
   groupLabel: string;
-  showBulk?: boolean;
   showDesc: boolean;
   suggest: VarSuggest;
 }) {
@@ -98,19 +96,7 @@ function ParamTable({
           <span>{t('参数名')}</span>
           <span>{t('参数值')}</span>
           <span className={`col-desc ${showDesc ? '' : 'hidden-col'}`}>{t('描述')}</span>
-          <span className="col-actions">
-            {showBulk && (
-              <>
-                <button className="table-text-btn" data-tip={t('批量补全')}>
-                  {t('批量补全')}
-                </button>
-                <span className="tiny-sep">···</span>
-                <button className="table-text-btn accent" data-tip={t('智能填充参数值')}>
-                  {t('✦ 智能填充')}
-                </button>
-              </>
-            )}
-          </span>
+          <span className="col-actions" />
         </div>
         {rows.map((item, index) => (
           <div className={`param-row ${index === entries.length ? 'new-row' : ''}`} key={index}>
@@ -186,8 +172,28 @@ function CodeEditor({
 }) {
   const gutterRef = useRef<HTMLDivElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const lines = value.split('\n');
   const tokensByLine = useMemo(() => value.split('\n').map((line) => highlightJson(line)), [value]);
+
+  // 把高亮层同步到 textarea 的滚动位置（横纵都要跟，否则长行横向滚动后错位）
+  const syncScroll = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (gutterRef.current) gutterRef.current.style.transform = `translateY(${-el.scrollTop}px)`;
+    if (highlightRef.current) {
+      highlightRef.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
+    }
+  };
+
+  // 切换上下/左右布局、改窗口尺寸会让编辑区宽度变化并重置滚动位置，但不会触发 scroll 事件
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => syncScroll());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="code-editor">
@@ -199,15 +205,18 @@ function CodeEditor({
         </div>
       </div>
       <div className="code-area">
-        <div className="code-highlight" ref={highlightRef} aria-hidden>
-          {tokensByLine.map((tokens, i) => (
-            <div key={i}>
-              {renderTokens(tokens)}
-              {'\u200b'}
-            </div>
-          ))}
+        <div className="code-highlight" aria-hidden>
+          <div className="code-highlight-inner" ref={highlightRef}>
+            {tokensByLine.map((tokens, i) => (
+              <div key={i}>
+                {renderTokens(tokens)}
+                {'\u200b'}
+              </div>
+            ))}
+          </div>
         </div>
         <textarea
+          ref={inputRef}
           className="code-input"
           value={value}
           onChange={(e) => {
@@ -218,11 +227,7 @@ function CodeEditor({
             suggest.onKeyDown(e);
           }}
           onBlur={suggest.close}
-          onScroll={(e) => {
-            const top = (e.target as HTMLTextAreaElement).scrollTop;
-            if (gutterRef.current) gutterRef.current.style.transform = `translateY(${-top}px)`;
-            if (highlightRef.current) highlightRef.current.scrollTop = top;
-          }}
+          onScroll={syncScroll}
           wrap="off"
           spellCheck={false}
           disabled={!enabled}
@@ -335,7 +340,6 @@ export function RequestEditor({ tab, onChange, variables = {} }: Props) {
             entries={tab.query}
             onChange={(query) => onChange({ query, url: buildUrlWithQuery(tab.url, query), dirty: true })}
             groupLabel="Query"
-            showBulk
             showDesc={showDesc}
             suggest={suggest}
           />

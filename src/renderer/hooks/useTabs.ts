@@ -21,7 +21,7 @@ type Options = {
  * 打开已保存请求时会按 URL 补齐 Query，保证地址栏与参数表一致。
  */
 export function useTabs({ maxOpenTabs, onNotify, onRequestClose }: Options) {
-  const [tabs, setTabs] = useState<EditorTab[]>([newTab()]);
+  const [tabs, setTabs] = useState<EditorTab[]>(() => [newTab()]);
   const [activeTabId, setActiveTabId] = useState<string>(tabs[0]?.id || '');
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
   const [renamingTabId, setRenamingTabId] = useState('');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo, McpStatus, Settings, StoreData } from './types';
 import { SettingsPage } from './components/SettingsPage';
 import { TooltipLayer } from './components/Tooltip';
@@ -25,10 +25,13 @@ export default function SettingsWindow() {
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches,
   );
 
+  const toastTimer = useRef<number | undefined>(undefined);
   const notify = useCallback((message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast(''), 2400);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2400);
   }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // 窗口标题（Dock / 窗口切换器里能区分设置与工作台）
   useEffect(() => {

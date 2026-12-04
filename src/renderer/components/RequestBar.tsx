@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditorTab } from '../types';
 import { highlightUrl, renderTokens } from '../highlight';
 import { useVarSuggest, type VarSuggest } from './VarSuggest';
@@ -15,6 +15,7 @@ function UrlField({
   suggest,
   onSend,
   variables,
+  history,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -22,6 +23,7 @@ function UrlField({
   suggest: VarSuggest;
   onSend: () => void;
   variables: Record<string, string>;
+  history: string[];
 }) {
   const highlightRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -38,8 +40,24 @@ function UrlField({
   // 复制反馈：记录刚复制的是哪一种，1.5 秒后恢复
   const [copied, setCopied] = useState<'raw' | 'value' | null>(null);
   const copyTimer = useRef<number | undefined>(undefined);
+  // 历史地址提示：聚焦时按当前输入过滤，↑↓ 选择、Enter/Tab 采纳
+  const [historyIndex, setHistoryIndex] = useState(0);
+  // 只有主动用 ↑↓ 浏览过历史列表才允许 Enter/Tab 采纳，
+  // 否则编辑完地址按回车应正常发送请求，而不是被历史项悄悄替换
+  const historyNavigated = useRef(false);
+  const historyMatches = useMemo(() => {
+    const keyword = value.trim().toLowerCase();
+    if (!keyword) return history.slice(0, 8);
+    return history.filter((url) => url.toLowerCase().includes(keyword)).slice(0, 8);
+  }, [history, value]);
+  const historyOpen = expanded && !suggest.open && historyMatches.length > 0;
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  useEffect(() => {
+    setHistoryIndex(0);
+    historyNavigated.current = false;
+  }, [value]);
 
   const copyAddress = async (withValues: boolean) => {
     let text = value;
@@ -148,6 +166,27 @@ function UrlField({
         }}
         onKeyDown={(e) => {
           if (suggest.onKeyDown(e)) return;
+          if (historyOpen) {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              historyNavigated.current = true;
+              setHistoryIndex((index) => (index + 1) % historyMatches.length);
+              return;
+            }
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              historyNavigated.current = true;
+              setHistoryIndex((index) => (index - 1 + historyMatches.length) % historyMatches.length);
+              return;
+            }
+            if (historyNavigated.current && (e.key === 'Enter' || e.key === 'Tab')) {
+              e.preventDefault();
+              onChange(historyMatches[Math.min(historyIndex, historyMatches.length - 1)]);
+              setExpanded(false);
+              historyNavigated.current = false;
+              return;
+            }
+          }
           if (e.key === 'Escape') {
             setExpanded(false);
             return;
@@ -172,13 +211,13 @@ function UrlField({
       <span className={`url-fade left${edges.left ? ' on' : ''}`} aria-hidden />
       <span className={`url-fade right${edges.right ? ' on' : ''}`} aria-hidden />
 
-      {expanded && !suggest.open && (value.trim() !== '' || pinned) && (
+      {expanded && !suggest.open && (value.trim() !== '' || pinned || historyMatches.length > 0) && (
         <div className="url-full">
           <div className="url-full-head">
             <span>{t('完整地址')}</span>
             <span className="url-full-tag">{t('可直接编辑')}</span>
             <span className="url-full-count">
-              {value.length} {t('字符 · 发送时替换 $&#123;变量&#125;')}
+              {value.length} {t('字符 · 发送时替换 ${变量}')}
             </span>
             <button
               className="url-full-copy"
@@ -225,6 +264,27 @@ function UrlField({
               }}
             />
           </div>
+          {/* 历史地址作为面板内的次要区块，与完整地址编辑框共存，不再互相顶掉 */}
+          {historyOpen && (
+            <div className="url-history-menu">
+              <div className="url-history-head">{t('历史地址')}</div>
+              {historyMatches.map((url, index) => (
+                <button
+                  key={url}
+                  className={`url-history-item${index === historyIndex ? ' active' : ''}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setHistoryIndex(index)}
+                  onClick={() => {
+                    onChange(url);
+                    setExpanded(false);
+                    historyNavigated.current = false;
+                  }}
+                >
+                  {url}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -240,6 +300,7 @@ type Props = {
   autoSave: boolean;
   loading: boolean;
   variables?: Record<string, string>;
+  history?: string[];
 };
 
 export function RequestBar({
@@ -251,6 +312,7 @@ export function RequestBar({
   autoSave,
   loading,
   variables = {},
+  history = [],
 }: Props) {
   const suggest = useVarSuggest(variables);
   const [methodMenuOpen, setMethodMenuOpen] = useState(false);
@@ -282,7 +344,6 @@ export function RequestBar({
             data-tip={t('选择请求方法')}
           >
             {tab.method}
-            <span className="method-caret">⌄</span>
           </button>
           {methodMenuOpen && (
             <div className="method-menu">
@@ -309,6 +370,7 @@ export function RequestBar({
           onSend={onSend}
           suggest={suggest}
           variables={variables}
+          history={history}
         />
         <button className="primary-btn send-btn" onClick={onSend} disabled={loading || !tab.url.trim()}>
           {loading ? t('发送中…') : t('发送')}
@@ -333,6 +395,8 @@ export function RequestBar({
           <span className="auto-save-dot" />
         </button>
       </div>
+      {/* 变量候选菜单通过 portal 渲染，必须在组件树中挂载才会显示 */}
+      {suggest.menu}
     </div>
   );
 }
