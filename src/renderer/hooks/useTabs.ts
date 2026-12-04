@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type { EditorTab, HistoryItem, HttpRequest } from '../types';
-import { newTab } from '../tabModel';
 import type { TabMenuState } from '../components/TabContextMenu';
 import { hydrateTabQuery } from '../urlQuery';
 import { t } from '../i18n';
@@ -21,8 +20,9 @@ type Options = {
  * 打开已保存请求时会按 URL 补齐 Query，保证地址栏与参数表一致。
  */
 export function useTabs({ maxOpenTabs, onNotify, onRequestClose }: Options) {
-  const [tabs, setTabs] = useState<EditorTab[]>(() => [newTab()]);
-  const [activeTabId, setActiveTabId] = useState<string>(tabs[0]?.id || '');
+  // 启动时保持空工作台（显示「还没有打开的请求」），不自动新建标签
+  const [tabs, setTabs] = useState<EditorTab[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string>('');
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
   const [renamingTabId, setRenamingTabId] = useState('');
   const [renameValue, setRenameValue] = useState('');
@@ -61,6 +61,12 @@ export function useTabs({ maxOpenTabs, onNotify, onRequestClose }: Options) {
   };
 
   const openSavedRequest = (request: HttpRequest, collectionId: string, savedId: string, name: string) => {
+    // 同一个已保存请求已经在标签里打开时，直接切过去，避免重复开新标签
+    const existing = tabsRef.current.find((tab) => tab.savedId === savedId);
+    if (existing) {
+      setActiveTabId(existing.id);
+      return;
+    }
     openTab({ ...request, id: crypto.randomUUID(), name, savedId, collectionId, dirty: false });
   };
 

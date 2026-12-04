@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ResponseData, ResponseRecord } from '../types';
-import { highlightJson, renderTokens } from '../highlight';
 import { formatRecordTime, relativeTime } from '../responseHistory';
 import { Select } from './Select';
+import { CodeMirrorView, CollapseAllIcon, ExpandAllIcon, type CodeMirrorHandle } from './CodeMirrorView';
 import { t } from '../i18n';
 
 type Props = {
@@ -53,21 +53,6 @@ function prettyPrint(body: string, contentType: string) {
   return text;
 }
 
-function CodeView({ text, lineNumbers }: { text: string; lineNumbers: boolean }) {
-  const lines = text.split('\n');
-  const tokensByLine = useMemo(() => text.split('\n').map((lineText) => highlightJson(lineText)), [text]);
-  return (
-    <div className="code-view">
-      {lines.map((_, i) => (
-        <div className="code-line" key={i}>
-          {lineNumbers && <span className="line-number">{i + 1}</span>}
-          <span className="line-content">{renderTokens(tokensByLine[i])}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function parseCookies(response: ResponseData) {
   const raw = response.headers['set-cookie'] || '';
   return raw
@@ -100,6 +85,7 @@ export function ResponseViewer({
   // 下拉用 fixed 定位挂到 body 上：响应工具栏是 overflow 容器，内联渲染会被裁掉
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const historyRef = useRef<HTMLDivElement>(null);
+  const codeRef = useRef<CodeMirrorHandle>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
@@ -176,6 +162,11 @@ export function ResponseViewer({
     [response?.body, response?.contentType],
   );
   const cookies = response ? parseCookies(response) : [];
+  // Body 区是否用代码视图（美化 / 原生），决定能否折叠
+  const prettyIsJson = /^\s*[[{]/.test(prettyBody);
+  const rawIsJson = /^\s*[[{]/.test(response?.body || '');
+  const bodyAsCode = !!response && !loading && !response.error && topTab === 'body' && viewMode !== 'preview';
+  const codeIsJson = viewMode === 'pretty' ? prettyIsJson : rawIsJson;
 
   const topTabs: { key: TopTab; label: string }[] = [
     { key: 'body', label: t('实时响应') },
@@ -270,6 +261,17 @@ export function ResponseViewer({
               { value: 'GBK', label: 'GBK' },
             ]}
           />
+          {bodyAsCode && codeIsJson && (
+            <>
+              <span className="subtool-divider" />
+              <button className="icon-btn" data-tip={t('折叠全部')} onClick={() => codeRef.current?.foldAll()}>
+                <CollapseAllIcon />
+              </button>
+              <button className="icon-btn" data-tip={t('展开全部')} onClick={() => codeRef.current?.unfoldAll()}>
+                <ExpandAllIcon />
+              </button>
+            </>
+          )}
           <button className="icon-btn" onClick={copy} data-tip={t('复制响应内容')}>
             {copied ? '✓' : '⧉'}
           </button>
@@ -300,7 +302,7 @@ export function ResponseViewer({
       )}
 
       {/* 内容区 */}
-      <div className="response-body">
+      <div className={`response-body${bodyAsCode ? ' code-mode' : ''}`}>
         {loading ? (
           <div className="empty-state">{t('正在等待响应…')}</div>
         ) : !response ? (
@@ -384,11 +386,11 @@ export function ResponseViewer({
             </div>
           </div>
         ) : viewMode === 'pretty' ? (
-          <CodeView text={prettyBody} lineNumbers />
+          <CodeMirrorView ref={codeRef} value={prettyBody} readOnly language={prettyIsJson ? 'json' : 'text'} />
         ) : viewMode === 'preview' ? (
           <div className="preview-frame">{prettyBody}</div>
         ) : (
-          <CodeView text={response.body} lineNumbers={false} />
+          <CodeMirrorView ref={codeRef} value={response.body || ''} readOnly language={rawIsJson ? 'json' : 'text'} />
         )}
       </div>
       {historyOpen &&

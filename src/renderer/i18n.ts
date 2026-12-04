@@ -563,6 +563,10 @@ const EN: Record<string, string> = {
   '记住我的选择，以后不再提示': 'Remember my choice and do not ask again',
   '放弃修改并关闭': 'Discard changes and close',
 
+  // ---- 报文折叠 ----
+  '折叠全部': 'Collapse all',
+  '展开全部': 'Expand all',
+
   // ---- 语言切换 ----
   '界面语言': 'Language',
   '切换工作台与设置窗口的显示语言；偏好会保存到数据文件。':

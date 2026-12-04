@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { BodyKind, EditorTab, KeyValue } from '../types';
-import { highlightJson, highlightVariables, renderTokens } from '../highlight';
+import { highlightVariables, renderTokens } from '../highlight';
 import { Select } from './Select';
+import { CodeMirrorView, CollapseAllIcon, ExpandAllIcon, type CodeMirrorHandle } from './CodeMirrorView';
 import { useVarSuggest, VAR_TOKEN, type VarSuggest } from './VarSuggest';
 import { buildUrlWithQuery } from '../urlQuery';
 import { t } from '../i18n';
@@ -34,7 +35,7 @@ function ValueField({
     <div className="value-field">
       <div className="value-highlight" ref={highlightRef} aria-hidden>
         {renderTokens(highlightVariables(value))}
-        {'\u200b'}
+        {'​'}
       </div>
       <input
         className="value-input"
@@ -158,86 +159,6 @@ function ParamTable({
   );
 }
 
-// Body 代码编辑区：行号 + 语法高亮，底层高亮层与上层透明 textarea 同步滚动
-function CodeEditor({
-  value,
-  onChange,
-  enabled,
-  suggest,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  enabled: boolean;
-  suggest: VarSuggest;
-}) {
-  const gutterRef = useRef<HTMLDivElement>(null);
-  const highlightRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const lines = value.split('\n');
-  const tokensByLine = useMemo(() => value.split('\n').map((line) => highlightJson(line)), [value]);
-
-  // 把高亮层同步到 textarea 的滚动位置（横纵都要跟，否则长行横向滚动后错位）
-  const syncScroll = () => {
-    const el = inputRef.current;
-    if (!el) return;
-    if (gutterRef.current) gutterRef.current.style.transform = `translateY(${-el.scrollTop}px)`;
-    if (highlightRef.current) {
-      highlightRef.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
-    }
-  };
-
-  // 切换上下/左右布局、改窗口尺寸会让编辑区宽度变化并重置滚动位置，但不会触发 scroll 事件
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => syncScroll());
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div className="code-editor">
-      <div className="code-gutter">
-        <div className="code-gutter-inner" ref={gutterRef}>
-          {lines.map((_, i) => (
-            <div key={i}>{i + 1}</div>
-          ))}
-        </div>
-      </div>
-      <div className="code-area">
-        <div className="code-highlight" aria-hidden>
-          <div className="code-highlight-inner" ref={highlightRef}>
-            {tokensByLine.map((tokens, i) => (
-              <div key={i}>
-                {renderTokens(tokens)}
-                {'\u200b'}
-              </div>
-            ))}
-          </div>
-        </div>
-        <textarea
-          ref={inputRef}
-          className="code-input"
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-            suggest.update(e.target);
-          }}
-          onKeyDown={(e) => {
-            suggest.onKeyDown(e);
-          }}
-          onBlur={suggest.close}
-          onScroll={syncScroll}
-          wrap="off"
-          spellCheck={false}
-          disabled={!enabled}
-          placeholder={enabled ? '' : t('该请求不发送请求体。')}
-        />
-      </div>
-    </div>
-  );
-}
-
 function deriveKind(mode: string, kind?: BodyKind): BodyKind {
   if (kind) return kind;
   if (mode === 'none') return 'none';
@@ -257,6 +178,7 @@ export function RequestEditor({ tab, onChange, variables = {} }: Props) {
   const [showDesc, setShowDesc] = useState(true);
   const [paramHelperOpen, setParamHelperOpen] = useState(false);
   const suggest = useVarSuggest(variables);
+  const bodyRef = useRef<CodeMirrorHandle>(null);
   const active: Section = section;
   const kind = deriveKind(tab.body.mode, tab.body.kind);
   const rawFormat = tab.body.rawFormat || 'JSON';
@@ -310,6 +232,7 @@ export function RequestEditor({ tab, onChange, variables = {} }: Props) {
   };
 
   const bodyEditable = kind !== 'none';
+  const canFold = kind === 'raw' && rawFormat === 'JSON';
 
   return (
     <div className="request-editor">
@@ -408,6 +331,22 @@ export function RequestEditor({ tab, onChange, variables = {} }: Props) {
                 {t('美化')}
               </button>
               <button
+                className="icon-btn fold-action"
+                data-tip={t('折叠全部')}
+                onClick={() => bodyRef.current?.foldAll()}
+                disabled={!canFold}
+              >
+                <CollapseAllIcon />
+              </button>
+              <button
+                className="icon-btn fold-action"
+                data-tip={t('展开全部')}
+                onClick={() => bodyRef.current?.unfoldAll()}
+                disabled={!canFold}
+              >
+                <ExpandAllIcon />
+              </button>
+              <button
                 className={`table-text-btn ${paramHelperOpen ? 'active' : ''}`}
                 onClick={() => setParamHelperOpen((v) => !v)}
               >
@@ -424,12 +363,17 @@ export function RequestEditor({ tab, onChange, variables = {} }: Props) {
                   suggest={suggest}
                 />
               ) : (
-                <CodeEditor
-                  value={tab.body.content}
-                  onChange={(content) => setBody({ content })}
-                  enabled={bodyEditable}
-                  suggest={suggest}
-                />
+                <div className="code-editor">
+                  <CodeMirrorView
+                    ref={bodyRef}
+                    value={tab.body.content}
+                    onChange={(content) => setBody({ content })}
+                    readOnly={!bodyEditable}
+                    language={rawFormat === 'JSON' ? 'json' : 'text'}
+                    variables={variables}
+                    placeholder={bodyEditable ? '' : t('该请求不发送请求体。')}
+                  />
+                </div>
               )}
               {paramHelperOpen && (
                 <aside className="param-helper">
