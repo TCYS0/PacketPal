@@ -1,12 +1,26 @@
 import type { HttpRequest } from '../types';
 import { t } from '../i18n';
 
+/** 集合标记色候选：偏柔和，避免侧栏文字看不清 */
+const COLLECTION_COLORS = [
+  { value: '#d95a1f', label: '橙' },
+  { value: '#e0483d', label: '红' },
+  { value: '#d99a10', label: '黄' },
+  { value: '#3fa45a', label: '绿' },
+  { value: '#1f9fc4', label: '青' },
+  { value: '#3b74d9', label: '蓝' },
+  { value: '#8a5bd6', label: '紫' },
+  { value: '#c55b9e', label: '粉' },
+];
+
 export type SidebarMenu = {
   x: number;
   y: number;
   kind: 'collection' | 'request' | 'blank' | 'transfer';
   collectionId?: string;
   collectionName?: string;
+  /** 集合当前标记色，用于二级菜单高亮已选中的颜色 */
+  collectionColor?: string;
   requestId?: string;
   request?: HttpRequest;
   requestName?: string;
@@ -18,6 +32,8 @@ type Actions = {
   newChildCollection: (collectionId: string, collectionName: string) => void;
   exportCollection: (collectionId: string, name: string) => void;
   renameCollection: (collectionId: string, name: string) => void;
+  /** 直接应用颜色（二级菜单点色块即生效），传 null 表示清除 */
+  setCollectionColor: (collectionId: string, color: string | null) => void;
   deleteCollection: (collectionId: string, name: string) => void;
   openRequest: (collectionId: string, request: HttpRequest, requestId: string, name: string) => void;
   duplicateRequest: (request: HttpRequest, collectionId: string, name: string) => void;
@@ -49,6 +65,8 @@ export function SidebarContextMenu({ menu, actions, canExportCurrentCollection, 
     onClose();
     action();
   };
+  // 二级菜单默认向右展开；靠近屏幕右缘时翻转到左侧，避免被窗口裁掉
+  const submenuFlip = menu.x > window.innerWidth - 340;
 
   const collectionId = menu.collectionId || '';
   const collectionName = menu.collectionName || '';
@@ -89,6 +107,37 @@ export function SidebarContextMenu({ menu, actions, canExportCurrentCollection, 
           >
             {t('重命名')}
           </button>
+          {/* 悬停展开二级菜单，直接点色块即生效，不再弹设置窗口 */}
+          <div className={`sidebar-submenu-wrap${submenuFlip ? ' flip' : ''}`}>
+            <div className="tab-menu-item has-submenu" tabIndex={0}>
+              {t('设置颜色')}
+              <span className="submenu-arrow">›</span>
+            </div>
+            <div className="sidebar-submenu">
+              <div className="sidebar-submenu-head">{t('设置集合颜色')}</div>
+              <div className="sidebar-submenu-colors">
+                {COLLECTION_COLORS.map((color) => (
+                  <button
+                    key={color.value}
+                    className={`sidebar-color-item${menu.collectionColor === color.value ? ' active' : ''}`}
+                    onClick={() => run(() => actions.setCollectionColor(collectionId, color.value))}
+                  >
+                    <span className="sidebar-color-dot" style={{ backgroundColor: color.value }} />
+                    <span>{t(color.label)}</span>
+                    {menu.collectionColor === color.value && <span className="sidebar-color-check">✓</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="tab-menu-sep" />
+              <button
+                className={`tab-menu-item${!menu.collectionColor ? ' active' : ''}`}
+                onClick={() => run(() => actions.setCollectionColor(collectionId, null))}
+              >
+                {t('无颜色')}
+                {!menu.collectionColor && <span className="sidebar-color-check">✓</span>}
+              </button>
+            </div>
+          </div>
           <button
             className="tab-menu-item danger"
             onClick={() => run(() => actions.deleteCollection(collectionId, collectionName))}

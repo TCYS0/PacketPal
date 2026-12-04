@@ -608,6 +608,44 @@ pre {
 .collection-node {
   margin-bottom: 3px;
 }
+/* 集合标记色：整块集合（标题 + 展开后的请求列表）都带淡背景，左侧一条实色标识 */
+.collection-node.colored {
+  background: color-mix(in srgb, var(--collection-color) 11%, transparent);
+  box-shadow: inset 3px 0 0 var(--collection-color);
+  border-radius: 6px;
+  padding: 2px 0 3px;
+}
+[data-theme='dark'] .collection-node.colored {
+  background: color-mix(in srgb, var(--collection-color) 22%, transparent);
+}
+/* 标记色集合：hover / 拖拽反馈跟着集合色走，避免中性灰或写死的橙色盖在淡彩底上显脏 */
+.collection-node.colored .collection-title,
+.collection-node.colored .request-node {
+  transition: background-color 0.12s ease;
+}
+.collection-node.colored .collection-title:hover {
+  background: color-mix(in srgb, var(--collection-color) 15%, transparent);
+}
+.collection-node.colored .request-node:hover {
+  background: color-mix(in srgb, var(--collection-color) 19%, transparent);
+}
+.collection-node.colored .icon-btn:hover {
+  background: color-mix(in srgb, var(--collection-color) 22%, transparent);
+  color: var(--collection-color);
+}
+.collection-node.colored .collection-title.drop-target {
+  background: color-mix(in srgb, var(--collection-color) 26%, transparent);
+  border-color: var(--collection-color);
+}
+.collection-node.colored .request-list.drop-target {
+  background: color-mix(in srgb, var(--collection-color) 18%, transparent);
+}
+[data-theme='dark'] .collection-node.colored .collection-title:hover {
+  background: color-mix(in srgb, var(--collection-color) 11%, transparent);
+}
+[data-theme='dark'] .collection-node.colored .request-node:hover {
+  background: color-mix(in srgb, var(--collection-color) 14%, transparent);
+}
 .collection-title {
   display: flex;
   align-items: center;
@@ -648,6 +686,12 @@ pre {
 .collection-title:hover .folder-glyph {
   color: var(--accent-hover);
 }
+/* 集合标记色：覆盖文件夹图标与名称的默认强调色 */
+.collection-title.colored .folder-glyph,
+.collection-title.colored:hover .folder-glyph,
+.collection-title.colored .collection-name {
+  color: inherit;
+}
 .section-note {
   margin-left: auto;
   padding-right: 6px;
@@ -667,8 +711,9 @@ pre {
 .collection-title:hover .delete-collection {
   visibility: visible;
 }
+/* 请求行相对集合标题再缩进一层，避免与集合标题同一列 */
 .request-list {
-  padding-left: 14px;
+  padding-left: 30px;
 }
 
 /* 拖拽排序：目标条目上/下边显示插入线 */
@@ -745,6 +790,20 @@ pre {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.request-inline-rename {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 3px 4px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-family: inherit;
+}
 .m-get,
 .m-post,
 .m-put,
@@ -776,10 +835,55 @@ pre {
   color: var(--text-muted);
   font-weight: 650;
   font-size: 12.5px;
-  padding: 0;
+  padding: 3px 6px 3px 4px;
+  margin-left: -4px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
-.collapse-btn:focus {
-  outline: none;
+.collapse-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.collapse-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* 折叠箭头：收起时朝右，展开时朝下 */
+.caret-glyph {
+  flex: none;
+  transition: transform 0.16s ease;
+}
+.caret-glyph.open {
+  transform: rotate(90deg);
+}
+/* 区块标题旁的条目计数：跟随标题文字，收起时也能看到总数 */
+.section-count {
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4.5px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-hover);
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.collapse-btn:hover .section-count {
+  background: var(--bg-hover-strong);
+  color: var(--text-muted);
 }
 .history-section {
   flex: none;
@@ -1053,6 +1157,81 @@ pre {
   margin-left: 18px;
 }
 
+/* 集合颜色二级菜单：悬停（或键盘聚焦）展开，点色块直接生效 */
+.sidebar-submenu-wrap {
+  position: relative;
+}
+.tab-menu-item.has-submenu {
+  cursor: default;
+}
+.submenu-arrow {
+  color: var(--text-faint);
+  font-size: 15px;
+  line-height: 1;
+}
+.sidebar-submenu {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 2px);
+  transform: translateY(-50%);
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  z-index: 160;
+}
+.sidebar-submenu-wrap.flip .sidebar-submenu {
+  left: auto;
+  right: calc(100% - 2px);
+}
+.sidebar-submenu-wrap:hover .sidebar-submenu,
+.sidebar-submenu-wrap:focus-within .sidebar-submenu {
+  display: block;
+}
+.sidebar-submenu-head {
+  padding: 5px 8px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.sidebar-submenu-colors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+}
+.sidebar-color-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-color-item:hover,
+.sidebar-color-item.active {
+  background: var(--accent-soft);
+}
+.sidebar-color-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12) inset;
+}
+.sidebar-color-check {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 11px;
+}
+
 /* 请求/响应区域可拖拽分隔 */
 .workbench-panes {
   flex: 1;
@@ -1170,7 +1349,7 @@ pre {
 /* 自定义请求方法选择器（避免 macOS 原生 select 深色弹层） */
 .method-picker {
   position: relative;
-  width: 112px;
+  width: 96px;
   flex: none;
 }
 .method-trigger {
@@ -1178,7 +1357,7 @@ pre {
   height: 38px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 0 11px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1194,11 +1373,6 @@ pre {
 .method-picker.open .method-trigger {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
-}
-.method-caret {
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 400;
 }
 .method-menu {
   position: absolute;
@@ -1615,7 +1789,8 @@ pre {
 }
 .value-input:focus {
   border-color: var(--accent) !important;
-  background: var(--surface);
+  /* 不能给 input 加不透明背景：文字本身透明，靠 .value-highlight 透出来显示 */
+  background: transparent;
 }
 .tok-var {
   color: var(--tok-var) !important;
@@ -1820,7 +1995,8 @@ pre {
   text-align: left;
   white-space: nowrap;
 }
-.ui-select-option:hover {
+.ui-select-option:hover,
+.ui-select-option.keyboard-active {
   background: var(--bg-hover);
 }
 .ui-select-option.active {
@@ -2127,7 +2303,13 @@ pre {
   color: var(--text-secondary);
   pointer-events: none;
 }
-.code-highlight > div {
+/* 内层整体平移跟随 textarea 的横纵滚动，宽高用 max-content 保证长行不被裁切变形 */
+.code-highlight-inner {
+  width: max-content;
+  min-width: 100%;
+  will-change: transform;
+}
+.code-highlight-inner > div {
   height: 19px;
 }
 .code-input {
@@ -3746,6 +3928,41 @@ pre {
 }
 
 /* 地址栏聚焦时的完整地址面板 */
+/* 地址栏历史提示：与完整地址面板互斥，层级略高 */
+/* 历史地址是完整地址面板内的次要区块，不再独立悬浮覆盖编辑框 */
+.url-history-menu {
+  border-top: 1px solid var(--border-subtle);
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface-sunken);
+}
+.url-history-head {
+  padding: 5px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.url-history-item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.url-history-item:hover,
+.url-history-item.active {
+  background: var(--accent-soft);
+}
 .url-full {
   position: absolute;
   top: calc(100% + 6px);

@@ -6,12 +6,20 @@ import {
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import type { Collection, HistoryItem, HttpRequest, Locale, StoreData } from '../types';
-import { METHOD_CLASS, buildTree, filterTree, nextSiblingId, type TreeNode } from '../collectionTree';
+import type { Collection, HistoryItem, HttpRequest, StoreData } from '../types';
+import { METHOD_CLASS, buildTree, filterTree, nextSiblingId, requestIdOf, type TreeNode } from '../collectionTree';
 import { DRAG_MIME, type DragItem, type DropLine } from '../sidebarDrag';
 import { CollectionTree } from './CollectionTree';
 import { ConfirmDialog, PromptDialog } from './Modal';
-import { LanguageGlyph, LocateGlyph, NewCollectionGlyph, NewRequestGlyph, TransferGlyph } from './glyphs';
+import {
+  CaretGlyph,
+  CollapseAllGlyph,
+  ExpandAllGlyph,
+  LocateGlyph,
+  NewCollectionGlyph,
+  NewRequestGlyph,
+  TransferGlyph,
+} from './glyphs';
 import { SidebarContextMenu, type SidebarMenu } from './SidebarContextMenu';
 import { t } from '../i18n';
 
@@ -21,8 +29,6 @@ type Props = {
   variableLabel: string;
   historyHint: string;
   historyTtlLabel: string;
-  language: Locale;
-  onToggleLanguage: () => void;
   /** 当前标签页对应的已保存请求（用于「定位」） */
   activeRequestId?: string;
   activeRequestCollectionId?: string;
@@ -30,9 +36,13 @@ type Props = {
   onOpenRequest: (request: HttpRequest, collectionId: string, savedId: string, name: string) => void;
   onOpenHistory: (item: HistoryItem) => void;
   onNewRequest: (collectionId?: string) => void;
+  /** 新建请求后需要在集合树里就地命名的请求 id */
+  inlineRenameRequestId?: string;
+  onInlineRenameDone?: () => void;
   onNewCollection: () => void;
   onCreateCollection: (name: string, parentId?: string) => void;
   onRenameCollection: (id: string, name: string) => void;
+  onSetCollectionColor: (id: string, color: string | null) => void;
   onDeleteCollection: (id: string) => void;
   onRenameRequest: (collectionId: string, requestId: string, name: string) => void;
   onDuplicateRequest: (request: HttpRequest, collectionId: string, name: string) => void;
@@ -53,7 +63,9 @@ type PromptState = {
   title: string;
   label?: string;
   defaultValue?: string;
+  placeholder?: string;
   confirmText?: string;
+  persistent?: boolean;
   onSubmit: (value: string) => void;
 };
 
@@ -69,17 +81,18 @@ export function Sidebar({
   variableLabel,
   historyHint,
   historyTtlLabel,
-  language,
-  onToggleLanguage,
   activeRequestId,
   activeRequestCollectionId,
   onToast,
   onOpenRequest,
   onOpenHistory,
   onNewRequest,
+  inlineRenameRequestId = '',
+  onInlineRenameDone,
   onNewCollection,
   onCreateCollection,
   onRenameCollection,
+  onSetCollectionColor,
   onDeleteCollection,
   onRenameRequest,
   onDuplicateRequest,
@@ -128,7 +141,8 @@ export function Sidebar({
     });
   };
 
-  // 全部展开 / 收起：以完整集合列表为准（搜索过滤时也能一次改全部），入口在空白区右键菜单
+  // 全部展开 / 收起：以完整集合列表为准（搜索过滤时也能一次改全部）。
+  // 标题栏是一个切换按钮（全部展开时点=收起），空白区右键菜单仍保留两个独立入口
   const allCollectionIds = useMemo(() => data.collections.map((collection) => collection.id), [data.collections]);
   const collapseAll = () => {
     const next: Record<string, boolean> = {};
@@ -146,6 +160,17 @@ export function Sidebar({
     // 默认就是展开状态，清空记录即可（不用逐个置 true）
     setExpanded({});
     onToast(t`已展开全部 ${allCollectionIds.length} 个集合`);
+  };
+
+  // 是否所有集合都已展开（expanded[id] === false 才表示收起）
+  const allExpanded = useMemo(
+    () => allCollectionIds.every((id) => expanded[id] !== false),
+    [allCollectionIds, expanded],
+  );
+  // 一个按钮搞定：已全部展开就收起，否则展开
+  const toggleAll = () => {
+    if (allExpanded) collapseAll();
+    else expandAll();
   };
 
   // 当前标签页请求所在的集合（「导出当前集合」用它的名字与 id）
@@ -192,6 +217,23 @@ export function Sidebar({
     return () => window.clearTimeout(timer);
   }, [flashId]);
 
+  // 新建请求后自动展开所属集合、清空搜索，并滚动到该行以便就地命名
+  useEffect(() => {
+    if (!inlineRenameRequestId) return;
+    const owner = data.collections.find((collection) =>
+      collection.requests.some((request) => requestIdOf(request) === inlineRenameRequestId),
+    );
+    if (query.trim()) setQuery('');
+    if (owner) revealCollection(owner.id);
+    const frame = window.requestAnimationFrame(() => {
+      const row = listRef.current?.querySelector<HTMLElement>(`[data-request-id="${inlineRenameRequestId}"]`);
+      row?.scrollIntoView({ block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // revealCollection 依赖 data.collections，这里只关心新建 id 的变化
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inlineRenameRequestId]);
+
   useEffect(() => {
     if (!menu) return;
     const onMouseDown = (event: MouseEvent) => {
@@ -226,6 +268,7 @@ export function Sidebar({
       kind: 'collection',
       collectionId: collection.id,
       collectionName: collection.name,
+      collectionColor: collection.color,
     });
   };
 
@@ -400,7 +443,8 @@ export function Sidebar({
     setPrompt({
       title: t('新建子集合'),
       label: t`父集合：${collectionName}`,
-      defaultValue: t('新建子集合'),
+      placeholder: t('请输入子集合名称'),
+      persistent: true,
       confirmText: t('创建'),
       onSubmit: (name) => {
         setPrompt(null);
@@ -441,11 +485,11 @@ export function Sidebar({
             </button>
             <button
               className="icon-action"
-              data-tip={language === 'zh-CN' ? t('切换到 English') : t('切换到简体中文')}
-              onClick={onToggleLanguage}
-              aria-label={language === 'zh-CN' ? t('切换到 English') : t('切换到简体中文')}
+              data-tip={allExpanded ? t('一键收起') : t('一键展开')}
+              onClick={toggleAll}
+              aria-label={allExpanded ? t('一键收起') : t('一键展开')}
             >
-              <LanguageGlyph />
+              {allExpanded ? <CollapseAllGlyph /> : <ExpandAllGlyph />}
             </button>
             <button
               className="icon-action"
@@ -518,14 +562,26 @@ export function Sidebar({
             onOpenRequest={onOpenRequest}
             onAskDeleteCollection={(collection) => askDeleteCollection(collection)}
             onAskDeleteRequest={askDeleteRequest}
+            onRenameRequest={onRenameRequest}
+            inlineRenameRequestId={inlineRenameRequestId}
+            onInlineRenameDone={() => onInlineRenameDone?.()}
           />
         </div>
       </div>
 
       <div className="sidebar-section history-section">
         <div className="section-header">
-          <button className="collapse-btn" onClick={() => setShowHistory((value) => !value)}>
-            {showHistory ? '▾' : '▸'} {t('历史记录')}
+          <button
+            className={`collapse-btn${showHistory ? ' open' : ''}`}
+            onClick={() => setShowHistory((value) => !value)}
+            aria-expanded={showHistory}
+            data-tip={showHistory ? t('收起历史记录') : t('展开历史记录')}
+          >
+            <CaretGlyph open={showHistory} />
+            {t('历史记录')}
+            <span className="section-count" aria-hidden>
+              {data.history.length}
+            </span>
           </button>
           <span className="section-note" data-tip={t`历史记录保留：${historyTtlLabel}`}>
             {historyTtlLabel}
@@ -573,6 +629,7 @@ export function Sidebar({
             newChildCollection: askNewChildCollection,
             exportCollection: (collectionId, name) => void exportCollection(collectionId, name),
             renameCollection: askRenameCollection,
+            setCollectionColor: (collectionId, color) => onSetCollectionColor(collectionId, color),
             deleteCollection: (collectionId, name) => askDeleteCollection({ id: collectionId, name }),
             openRequest: (collectionId, request, requestId, name) =>
               onOpenRequest(request, collectionId, requestId, name),
@@ -594,7 +651,9 @@ export function Sidebar({
           title={prompt.title}
           label={prompt.label}
           defaultValue={prompt.defaultValue}
+          placeholder={prompt.placeholder}
           confirmText={prompt.confirmText}
+          persistent={prompt.persistent}
           onConfirm={prompt.onSubmit}
           onCancel={() => setPrompt(null)}
         />

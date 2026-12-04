@@ -88,6 +88,8 @@ export default function App() {
   // 变量管理弹窗左侧选中项：普通变量（全局/环境）还是内置变量清单
   const [envTab, setEnvTab] = useState<'vars' | 'builtins'>('vars');
   const [saveModal, setSaveModal] = useState(false);
+  // 新建请求后在集合树里就地命名的请求 id（先落库展示，再改名）
+  const [inlineRenameRequestId, setInlineRenameRequestId] = useState('');
   const [collectionModal, setCollectionModal] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveCollectionId, setSaveCollectionId] = useState('');
@@ -95,6 +97,8 @@ export default function App() {
   const [, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const autoSaveTimers = useRef(new Map<string, number>());
   const autoSaveInFlight = useRef(new Set<string>());
+  // 供异步的自动保存回调校验标签页是否仍然存在（关闭后不能把已放弃的修改写回）
+  const tabsRef = useRef<EditorTab[]>([]);
   const [pendingClose, setPendingClose] = useState<{
     tabIds: string[];
     preferredId?: string;
@@ -114,24 +118,20 @@ export default function App() {
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches,
   );
 
+  const toastTimer = useRef<number | undefined>(undefined);
   const notify = useCallback((message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast(''), 2400);
+    // 连续通知时先清掉上一条的定时器，避免早到的定时器把新消息提前清掉
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2400);
   }, []);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   const reload = useCallback(async () => {
     const store = await window.api.getStore();
     setData(store);
     return store;
   }, []);
-
-  /** 侧栏快捷切换：写入共享设置后，两个窗口会同时收到 store 变更广播 */
-  const toggleLanguage = async () => {
-    if (!data) return;
-    const next = data.settings.language === 'zh-CN' ? 'en' : 'zh-CN';
-    await window.api.updateSettings({ ...data.settings, language: next });
-    await reload();
-  };
 
   const requestClose = (tabIds: string[], dirtyTabs: EditorTab[], preferredId?: string) => {
     if (dirtyTabs.length === 0 || data?.settings.warnOnUnsavedClose === false) return false;
@@ -171,6 +171,20 @@ export default function App() {
     onNotify: notify,
     onRequestClose: requestClose,
   });
+  // 渲染期间同步最新标签列表，供异步自动保存回调校验标签是否仍存在
+  tabsRef.current = tabs;
+
+  // 标签关闭后回收它占用的实时响应体（每份可能数 MB），避免长期会话内存无限增长
+  useEffect(() => {
+    const liveIds = new Set(tabs.map((tab) => tab.id));
+    setLiveResponses((current) => {
+      const stale = Object.keys(current).filter((id) => !liveIds.has(id));
+      if (!stale.length) return current;
+      const next = { ...current };
+      for (const id of stale) delete next[id];
+      return next;
+    });
+  }, [tabs]);
 
   const autoSave = data?.settings.autoSave !== false;
   const toggleAutoSave = async () => {
@@ -390,6 +404,22 @@ export default function App() {
     [configVariables, activeEnv],
   );
 
+  // 地址栏历史提示：发送历史 + 已保存请求的地址，去重后最近的在前
+  const urlHistory = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const push = (url: string | undefined) => {
+      const next = (url || '').trim();
+      if (next && !seen.has(next)) {
+        seen.add(next);
+        list.push(next);
+      }
+    };
+    (data?.history || []).forEach((item) => push(item.request.url));
+    (data?.collections || []).forEach((collection) => collection.requests.forEach((request) => push(request.url)));
+    return list;
+  }, [data?.history, data?.collections]);
+
   const send = async () => {
     if (!activeTab.url.trim()) return;
     const tab = activeTab;
@@ -485,6 +515,8 @@ export default function App() {
   const autoSaveTab = useCallback(
     async (tab: EditorTab) => {
       if (!tab.savedId || !tab.collectionId || autoSaveInFlight.current.has(tab.id)) return;
+      // 标签可能已在这 600ms 内被关闭（用户点了"放弃修改"），此时不能再写回
+      if (!tabsRef.current.some((item) => item.id === tab.id)) return;
       autoSaveInFlight.current.add(tab.id);
       setAutoSaveStatus('saving');
       try {
@@ -517,6 +549,14 @@ export default function App() {
       for (const timer of autoSaveTimers.current.values()) window.clearTimeout(timer);
       autoSaveTimers.current.clear();
       return;
+    }
+    // 清理已移除/已保存标签残留的定时器，避免到点后把已放弃的修改写回
+    const liveIds = new Set(tabs.map((tab) => tab.id));
+    for (const [id, timer] of autoSaveTimers.current) {
+      if (!liveIds.has(id)) {
+        window.clearTimeout(timer);
+        autoSaveTimers.current.delete(id);
+      }
     }
     for (const tab of tabs) {
       if (!tab.dirty || !tab.savedId || !tab.collectionId || autoSaveInFlight.current.has(tab.id)) continue;
@@ -589,6 +629,28 @@ export default function App() {
     }
   };
 
+  /**
+   * 在指定集合里新建请求：先落库一个默认名请求，让集合树立即出现该行，
+   * 再打开标签页并让侧栏进入就地命名状态，输入名字后立刻改到已落库的请求上。
+   */
+  const createRequestInCollection = async (collectionId?: string) => {
+    // 没有目标集合时沿用旧逻辑：开一个空白标签，保存时再让用户选集合
+    if (!collectionId) {
+      openTab(newTab());
+      return;
+    }
+    const tab = newTab();
+    try {
+      const saved = await window.api.saveRequest(collectionId, toRequest(tab));
+      await reload();
+      openTab({ ...tab, name: saved.name, savedId: saved.id, collectionId, dirty: false });
+      setInlineRenameRequestId(saved.id);
+      notify(t('已创建请求，请输入名称'));
+    } catch (error) {
+      notify(t`创建失败：${(error as Error).message}`);
+    }
+  };
+
   const createCollection = async (name: string, parentId?: string) => {
     if (!name.trim()) return;
     try {
@@ -612,10 +674,26 @@ export default function App() {
     }
   };
 
+  const setCollectionColor = async (id: string, color: string | null) => {
+    try {
+      await window.api.setCollectionColor(id, color);
+      await reload();
+      notify(color ? t('集合颜色已更新') : t('已清除集合颜色'));
+    } catch (error) {
+      notify(t`设置失败：${(error as Error).message}`);
+    }
+  };
+
   const renameRequest = async (collectionId: string, requestId: string, name: string) => {
     if (!name.trim()) return;
     try {
       await window.api.renameRequest(collectionId, requestId, name.trim());
+      // 集合里改名后，打开的对应标签页同步显示新名字（不改变其未保存状态）
+      setTabs((current) =>
+        current.map((tab) =>
+          tab.savedId === requestId && tab.collectionId === collectionId ? { ...tab, name: name.trim() } : tab,
+        ),
+      );
       await reload();
     } catch (error) {
       notify(t`重命名失败：${(error as Error).message}`);
@@ -792,17 +870,18 @@ export default function App() {
           variableLabel={variableLabel}
           historyHint={historyHint}
           historyTtlLabel={historyTtlLabel}
-          language={language}
-          onToggleLanguage={() => void toggleLanguage()}
           activeRequestId={activeTab?.savedId}
           activeRequestCollectionId={activeTab?.collectionId}
           onToast={notify}
           onOpenRequest={openSavedRequest}
           onOpenHistory={openHistory}
-          onNewRequest={(collectionId) => openTab({ ...newTab(), collectionId })}
+          onNewRequest={(collectionId) => void createRequestInCollection(collectionId)}
           onNewCollection={() => setCollectionModal(true)}
           onCreateCollection={createCollection}
+          inlineRenameRequestId={inlineRenameRequestId}
+          onInlineRenameDone={() => setInlineRenameRequestId('')}
           onRenameCollection={renameCollection}
+          onSetCollectionColor={(id, color) => void setCollectionColor(id, color)}
           onDeleteCollection={async (id) => {
             await window.api.deleteCollection(id);
             await reload();
@@ -814,6 +893,9 @@ export default function App() {
           onReorderCollection={reorderCollection}
           onDeleteRequest={async (collectionId, requestId) => {
             await window.api.deleteRequest(collectionId, requestId);
+            // 集合里删除请求后，同步关掉对应的标签页
+            const tabIds = tabs.filter((tab) => tab.savedId === requestId).map((tab) => tab.id);
+            if (tabIds.length) removeTabs(tabIds);
             await reload();
           }}
           onClearHistory={async () => {
@@ -868,6 +950,7 @@ export default function App() {
                 autoSave={autoSave}
                 loading={loading}
                 variables={variables}
+                history={urlHistory}
               />
 
               <div className="workbench-panes" ref={panesRef}>

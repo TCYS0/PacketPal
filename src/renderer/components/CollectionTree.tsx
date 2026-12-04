@@ -1,9 +1,13 @@
-import type {
-  Dispatch,
-  DragEvent as ReactDragEvent,
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
-  SetStateAction,
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type SetStateAction,
 } from 'react';
 import type { Collection, HttpRequest } from '../types';
 import { METHOD_CLASS, shortUrl, type TreeNode } from '../collectionTree';
@@ -33,7 +37,65 @@ type Props = {
   onOpenRequest: (request: HttpRequest, collectionId: string, savedId: string, name: string) => void;
   onAskDeleteCollection: (collection: Collection) => void;
   onAskDeleteRequest: (collectionId: string, requestId: string, name: string) => void;
+  onRenameRequest: (collectionId: string, requestId: string, name: string) => void;
+  /** 需要就地命名的请求 id */
+  inlineRenameRequestId?: string;
+  onInlineRenameDone?: () => void;
 };
+
+/** 请求行就地命名输入框：打开即全选，回车/失焦提交，Esc 放弃 */
+function InlineRenameInput({
+  initialName,
+  onCommit,
+  onCancel,
+}: {
+  initialName: string;
+  onCommit: (value: string) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initialName);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+  // Enter 提交会卸载 input 并触发 blur，用 done 标记避免提交两次
+  const commit = () => {
+    if (done.current) return;
+    done.current = true;
+    const next = value.trim();
+    if (next) onCommit(next);
+    else onCancel();
+  };
+  const cancel = () => {
+    if (done.current) return;
+    done.current = true;
+    onCancel();
+  };
+  return (
+    <input
+      ref={inputRef}
+      className="request-inline-rename"
+      value={value}
+      spellCheck={false}
+      aria-label={t('请求名称')}
+      onChange={(event) => setValue(event.target.value)}
+      onClick={(event) => event.stopPropagation()}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commit();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          cancel();
+        }
+      }}
+    />
+  );
+}
 
 /**
  * 集合树。
@@ -61,17 +123,24 @@ export function CollectionTree({
   onOpenRequest,
   onAskDeleteCollection,
   onAskDeleteRequest,
+  onRenameRequest,
+  inlineRenameRequestId = '',
+  onInlineRenameDone,
 }: Props) {
   const renderNode = (node: TreeNode): ReactNode => {
     const isExpanded = query ? true : expanded[node.id] !== false;
     const isDropTarget = dropTarget === node.id;
     const isDragging = drag?.kind === 'collection' && drag.id === node.id;
     const lineClass = dropLine?.kind === 'collection' && dropLine.id === node.id ? ` drop-line-${dropLine.where}` : '';
+    const colorStyle: { color?: string } | undefined = node.color ? { color: node.color } : undefined;
+    // 整块集合（标题 + 展开后的请求列表）共用标记色，CSS 里据此生成淡背景与左侧色条
+    const nodeStyle = node.color ? ({ '--collection-color': node.color } as CSSProperties) : undefined;
 
     return (
-      <div key={node.id} className="collection-node">
+      <div key={node.id} className={`collection-node${node.color ? ' colored' : ''}`} style={nodeStyle}>
         <div
-          className={`collection-title${isDropTarget ? ' drop-target' : ''}${isDragging ? ' dragging' : ''}${lineClass}`}
+          className={`collection-title${node.color ? ' colored' : ''}${isDropTarget ? ' drop-target' : ''}${isDragging ? ' dragging' : ''}${lineClass}`}
+          style={colorStyle}
           onClick={() => setExpanded((prev) => ({ ...prev, [node.id]: prev[node.id] === false }))}
           onContextMenu={(event) => onOpenCollectionMenu(event, node)}
           data-tip={t`${node.name}\n拖动可调整顺序，拖到集合中间可变成子集合`}
@@ -138,6 +207,7 @@ export function CollectionTree({
               const isRequestDragging = drag?.kind === 'request' && drag.requestId === savedId;
               const requestLineClass =
                 dropLine?.kind === 'request' && dropLine.id === savedId ? ` drop-line-${dropLine.where}` : '';
+              const isRenaming = !!savedId && savedId === inlineRenameRequestId;
               return (
                 <div
                   key={savedId || request.name}
@@ -146,7 +216,7 @@ export function CollectionTree({
                     flashId && flashId === savedId ? ' flash' : ''
                   }`}
                   onContextMenu={(event) => onOpenRequestMenu(event, node.id, request)}
-                  draggable
+                  draggable={!isRenaming}
                   onDragStart={(event) =>
                     onStartDrag(event, { kind: 'request', collectionId: node.id, requestId: savedId }, request.name)
                   }
@@ -172,16 +242,27 @@ export function CollectionTree({
                     }
                   }}
                   onDrop={(event) => onDropOnRequest(event, node, savedId)}
-                  data-tip={t('拖动可调整顺序，或移动到其他集合')}
+                  data-tip={isRenaming ? undefined : t('拖动可调整顺序，或移动到其他集合')}
                 >
-                  <button
-                    className="request-link"
-                    data-tip={`${request.name}${request.url ? `\n${shortUrl(request.url)}` : ''}`}
-                    onClick={() => onOpenRequest(request, node.id, savedId, request.name)}
-                  >
-                    <span className={METHOD_CLASS[request.method] || 'm-get'}>{request.method}</span>
-                    <span>{request.name}</span>
-                  </button>
+                  {isRenaming ? (
+                    <InlineRenameInput
+                      initialName={request.name}
+                      onCommit={(name) => {
+                        onRenameRequest(node.id, savedId, name);
+                        onInlineRenameDone?.();
+                      }}
+                      onCancel={() => onInlineRenameDone?.()}
+                    />
+                  ) : (
+                    <button
+                      className="request-link"
+                      data-tip={`${request.name}${request.url ? `\n${shortUrl(request.url)}` : ''}`}
+                      onClick={() => onOpenRequest(request, node.id, savedId, request.name)}
+                    >
+                      <span className={METHOD_CLASS[request.method] || 'm-get'}>{request.method}</span>
+                      <span>{request.name}</span>
+                    </button>
+                  )}
                   <button
                     className="icon-btn"
                     data-tip={t('删除请求')}

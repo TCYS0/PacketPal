@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   clearResponses: (key) => invoke('responses:clear', key),
   createCollection: (name, parentId) => invoke('collection:create', name, parentId),
   renameCollection: (id, name) => invoke('collection:rename', id, name),
+  setCollectionColor: (id, color) => invoke('collection:color', id, color),
   deleteCollection: (id) => invoke('collection:delete', id),
   saveRequest: (collectionId, request) => invoke('request:save', collectionId, request),
   updateRequest: (collectionId, requestId, request) => invoke('request:update', collectionId, requestId, request),

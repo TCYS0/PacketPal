@@ -65,8 +65,28 @@ export function LocateGlyph() {
   );
 }
 
-/** 全部展开 / 全部收起：两个箭头，展开时指向外侧，已全部展开时指向内侧 */
-export function ExpandAllGlyph({ expanded }: { expanded: boolean }) {
+/** 折叠区标题的展开箭头：默认朝右，展开时旋转朝下（由 CSS 过渡） */
+export function CaretGlyph({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`caret-glyph${open ? ' open' : ''}`}
+      width="12"
+      height="12"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </svg>
+  );
+}
+
+/** 一键展开全部集合：上下双箭头指向外侧 */
+export function ExpandAllGlyph() {
   return (
     <svg
       width="15"
@@ -79,17 +99,28 @@ export function ExpandAllGlyph({ expanded }: { expanded: boolean }) {
       strokeLinejoin="round"
       aria-hidden
     >
-      {expanded ? (
-        <>
-          <path d="M3.7 2 8 5.8 12.3 2" />
-          <path d="M3.7 14 8 10.2 12.3 14" />
-        </>
-      ) : (
-        <>
-          <path d="M3.7 5.8 8 2 12.3 5.8" />
-          <path d="M3.7 10.2 8 14 12.3 10.2" />
-        </>
-      )}
+      <path d="M3.7 5.8 8 2 12.3 5.8" />
+      <path d="M3.7 10.2 8 14 12.3 10.2" />
+    </svg>
+  );
+}
+
+/** 一键收起全部集合：上下双箭头指向内侧 */
+export function CollapseAllGlyph() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3.7 2 8 5.8 12.3 2" />
+      <path d="M3.7 14 8 10.2 12.3 14" />
     </svg>
   );
 }
@@ -131,17 +162,6 @@ export function TransferGlyph() {
       <path d="M5.4 2.2v11.6M5.4 2.2 3.1 4.5M5.4 2.2 7.7 4.5" />
       <path d="M10.6 13.8V2.2M10.6 13.8 8.3 11.5M10.6 13.8 12.9 11.5" />
       <path d="M1.8 8h12.4" strokeWidth="0.9" opacity="0.45" />
-    </svg>
-  );
-}
-
-/** 界面语言：地球图标 */
-export function LanguageGlyph() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
-      <circle cx="8" cy="8" r="6.2" />
-      <path d="M1.8 8h12.4" />
-      <path d="M8 1.8c1.7 1.7 2.6 3.8 2.6 6.2S9.7 12.5 8 14.2M8 1.8C6.3 3.5 5.4 5.6 5.4 8s.9 4.5 2.6 6.2" />
     </svg>
   );
 }

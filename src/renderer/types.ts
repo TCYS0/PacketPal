@@ -37,6 +37,8 @@ export type Collection = {
   requests: SavedRequest[];
   createdAt?: string;
   parentId?: string | null; // 为空表示根集合，否则为父集合 ID
+  /** 集合标记色（十六进制），用于侧栏区分不同集合 */
+  color?: string;
 };
 
 export type HistoryItem = {
@@ -181,6 +183,7 @@ export type Api = {
   clearResponses: (key: string) => Promise<void>;
   createCollection: (name: string, parentId?: string) => Promise<Collection>;
   renameCollection: (id: string, name: string) => Promise<void>;
+  setCollectionColor: (id: string, color: string | null) => Promise<void>;
   deleteCollection: (id: string) => Promise<void>;
   saveRequest: (collectionId: string, request: HttpRequest) => Promise<SavedRequest>;
   updateRequest: (collectionId: string, requestId: string, request: HttpRequest) => Promise<void>;
