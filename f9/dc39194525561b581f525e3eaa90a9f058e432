@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_aa4ce35cc2b0e9::t_e65712219a8d13 5
+README.md
+  s_aa4ce35cc2b0e9::t_81ab2097a0e7da 13,17-18,20
+README.zh-CN.md
+  s_aa4ce35cc2b0e9::t_b9c67a08ffea54 13,17-18,20
+package.json
+  s_aa4ce35cc2b0e9::t_1569d3384955f0 3
+package-lock.json
+  s_aa4ce35cc2b0e9::t_502cf592c56717 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f9dc39194525561b581f525e3eaa90a9f058e432",
+  "prompts": {},
+  "sessions": {
+    "s_aa4ce35cc2b0e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8056fbca-45ff-4874-be00-7c27c5153ad5",
+        "model": "deepseek-v4-1-flash-261017"
+      },
+      "human_author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
