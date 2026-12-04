@@ -1,0 +1,16 @@
+README.md
+  h_1e1b3ddaefbe71 13,17-18,20
+README.zh-CN.md
+  h_1e1b3ddaefbe71 13,17-18,20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eb17f4d61d011c093422dd4e8d422be77b30538f",
+  "prompts": {},
+  "humans": {
+    "h_1e1b3ddaefbe71": {
+      "author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
