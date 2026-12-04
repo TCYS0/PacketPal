@@ -1,0 +1,24 @@
+src/main/http.cjs
+  h_1e1b3ddaefbe71 5-35,85-97,140
+src/main/index.cjs
+  h_1e1b3ddaefbe71 302-313,473-481,570-580,583,587
+src/main/mcp-core.cjs
+  h_1e1b3ddaefbe71 297-312,399-416,420-421
+src/main/mcp-http.cjs
+  h_1e1b3ddaefbe71 11-39,52-58,62-76,93-112
+src/main/responses.cjs
+  h_1e1b3ddaefbe71 51-60,62
+src/main/store.cjs
+  h_1e1b3ddaefbe71 14-31,38,95-156,165-168,173-176,179-195,199-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0d688273a4824603b4b26b2224fc4ebf5340dd06",
+  "prompts": {},
+  "humans": {
+    "h_1e1b3ddaefbe71": {
+      "author": "TCYS0 <18698426976@163.com>"
+    }
+  }
+}
